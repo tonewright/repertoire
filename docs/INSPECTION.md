@@ -44,6 +44,18 @@ transition to or from missing, a changed access error or changed membership
 invalidates the view. No automatic retry occurs. A change that is undone between
 observations or that happens after a path's last check can go undetected.
 
+The directory adapter may list up to four folders concurrently per observation,
+including the calling thread. It divides pending subtrees at most once per pass.
+A worker finishes its current listing before it can observe cancellation.
+Small and narrow walks avoid worker setup. Worker creation failure reduces
+concurrency. Results remain sorted by path. For a fixed listing order, a strict
+walk reports the same first failing subtree as a serial walk.
+
+Successful documents retain their exact UTF-8 bytes without spare buffer capacity.
+Transient read buffers, parser storage, directory listings and thread stacks
+still contribute to peak memory. A refresh that retains the previous observation
+needs space for both views.
+
 By default, the limit is 16 MiB per file and 256 MiB across complete inputs in
 the first pass, including malformed selected files. One extra byte detects oversize files.
 An oversized document reports an access issue with `FileTooLarge`. The aggregate

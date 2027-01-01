@@ -70,7 +70,7 @@ cargo run --locked --offline --example inspect -- ./Mods
 ## Choosing what to show
 
 Each file has its own result. Use [the API guide](API.md) to look up declared
-IDs, handle missing records and retry a stale view. The [inspection rules](docs/INSPECTION.md)
+IDs, handle missing records, cancel a scan and retry a stale view. The [inspection rules](docs/INSPECTION.md)
 describe the directory boundary, versions and input limits.
 
 ## Contributing

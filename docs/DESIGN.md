@@ -57,3 +57,18 @@ budget. Declare the input set up front and verify precisely that set. Keep
 unobserved, missing and unreadable inputs distinct. A scoped view cannot
 prove global uniqueness. A later request for detail creates a new observation
 and cannot retroactively extend an earlier one.
+
+## 6. Bound work inside one observation
+
+The host schedules refreshes and decides when to retire an old view.
+Repertoire keeps no global pool, cache or background task. A serial walk
+can divide an existing stack of disjoint subtrees among scoped workers.
+Each uses the same discovery rules and owns its local traversal stack.
+A short critical section assigns roots in serial order. Filesystem calls
+happen outside it. Each worker holds at most one directory listing at a time.
+
+An error stops work on later subtrees. Earlier ones can still establish a
+higher-priority failure. The caller joins every worker before returning.
+Membership and gap checks use the same sorted inventories in either mode.
+Reading selected documents in path order keeps input budgets deterministic
+and avoids multiplying the memory cost of parsing large files.

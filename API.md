@@ -47,6 +47,39 @@ the source's visible scope. A blank query or insufficient evidence yields
 `Indeterminate`. `declared_id` discards whitespace-only declarations and
 preserves the exact spelling of all other IDs.
 
+## Control a scan
+
+`Directory` may overlap directory listings on a broad walk. Use
+`selection.serial()` to keep every operation on the calling thread.
+Custom sources stay serial unless they explicitly opt in. A thread-safe
+source can implement `Source::concurrent_listings` by returning `Some(self)`.
+Its listings must have the same coverage and error rules in any call order.
+Document reads and direct folder queries always stay serial.
+
+A host can share an `AtomicBool` with its refresh task. Set the flag to
+`true` when the result is no longer needed. Keep it set until the call returns.
+Use a fresh flag for a new task.
+
+```rust
+use repertoire::{Directory, Failure, Selection};
+use std::sync::atomic::AtomicBool;
+
+let root = std::env::args_os().nth(1).unwrap();
+let library = Directory::open(root).unwrap();
+let cancel = AtomicBool::new(false);
+match Selection::descriptions().inspect_cancellable(&library, &cancel) {
+    Ok(view) => println!("{} entries", view.entries().len()),
+    Err(Failure::Cancelled) => {}
+    Err(error) => eprintln!("{error}"),
+}
+```
+
+For a single folder use `selection.at_cancellable(&library, folder, &cancel)`.
+Cancellation is cooperative. An ongoing listing, read or parse can finish.
+When a check observes cancellation, the operation joins its workers and returns
+`Failure::Cancelled` without a snapshot. A host should still discard an obsolete
+result if cancellation raced with completion.
+
 ## Read the result
 
 | Accessor | Successful value |
