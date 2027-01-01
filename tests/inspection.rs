@@ -67,7 +67,7 @@ impl Source for Library {
         let again = reads.iter().any(|path| path == at);
         reads.push(at.to_owned());
         if again && self.change.as_deref() == Some(at) {
-            return Ok(Box::new(&b"format = 98\nname = 'B'"[..]));
+            return Ok(Box::new(&b"format = 99\nname = 'B'"[..]));
         }
         Ok(Box::new(
             self.files
@@ -138,7 +138,7 @@ fn inspect_each_document_under_a_newer_producer() {
                 "newer" => assert!(matches!(
                     description.value(),
                     Err(Issue::Version {
-                        standing: Standing::Newer(99),
+                        standing: Standing::Newer(100),
                         span: Some(_)
                     })
                 )),
@@ -198,7 +198,7 @@ fn observed_changes_invalidate_the_view_even_for_same_size_or_previously_missing
         "",
     ] {
         let mut source = Library::default();
-        source.file("A/overtone.mod.toml", "format = 98\nname = 'A'");
+        source.file("A/overtone.mod.toml", "format = 99\nname = 'A'");
         source.change = Some(changed.into());
         source.added = changed.is_empty();
         assert!(matches!(inspect(&source), Err(Failure::Stale)), "{changed}");
@@ -212,13 +212,13 @@ fn identities_are_never_minted_or_silently_disambiguated() {
     for folder in ["B", "A"] {
         source.file(
             &format!("{folder}/overtone.mod.toml"),
-            "format = 98\nid = 'x'",
+            "format = 99\nid = 'x'",
         );
     }
-    source.file("Authored/overtone.mod.toml", "format = 98");
+    source.file("Authored/overtone.mod.toml", "format = 99");
     source.file(
         "Corrupt/overtone.mod.toml",
-        "format = 98\nid = 'x'\nname = 3",
+        "format = 99\nid = 'x'\nname = 3",
     );
     source.file("A/.overtone/import.toml", "version = 24");
     for value in ["1_000", "0x20", "'bad'"] {
@@ -249,7 +249,7 @@ fn file_limits_isolate_the_document_and_total_limits_refuse_the_snapshot() {
     use repertoire::{Limits, inspect_with_limits};
     let mut source = Library::default();
     for folder in ["A", "B"] {
-        source.file(&format!("{folder}/overtone.mod.toml"), "format = 98");
+        source.file(&format!("{folder}/overtone.mod.toml"), "format = 99");
     }
     source.file("A/.overtone/export.toml", "export = 36\n");
     let mut limits = Limits {
@@ -288,7 +288,7 @@ fn discovery_ignores_metadata_and_backups_and_keeps_real_nested_mods() {
         "a/b/c/d/e/f/g/",
         "imm_temp_name/",
     ] {
-        source.file(&format!("{folder}overtone.mod.toml"), "format = 98");
+        source.file(&format!("{folder}overtone.mod.toml"), "format = 99");
     }
     source
         .files
@@ -303,7 +303,7 @@ fn discovery_ignores_metadata_and_backups_and_keeps_real_nested_mods() {
         view.entries()[1].import().source(),
         Err(&Issue::Encoding(0))
     );
-    source.file("../overtone.mod.toml", "format = 98");
+    source.file("../overtone.mod.toml", "format = 99");
     assert!(matches!(inspect(&source), Err(Failure::Discovery(_))));
 }
 
@@ -311,8 +311,8 @@ fn discovery_ignores_metadata_and_backups_and_keeps_real_nested_mods() {
 fn the_operation_owns_its_read_set_and_budget() {
     use repertoire::{Limits, Resolution, Selection};
     let mut source = Library::default();
-    source.file("A/overtone.mod.toml", "format = 98\nid = 'x'");
-    source.file("B/C/overtone.mod.toml", "format = 98\nid = 'y'");
+    source.file("A/overtone.mod.toml", "format = 99\nid = 'x'");
+    source.file("B/C/overtone.mod.toml", "format = 99\nid = 'y'");
     source.file("B/C/.overtone/export.toml", &"X".repeat(300));
     source.change = Some("B/C/.overtone/export.toml".into());
     let folders = Selection::inventory().inspect(&source).unwrap();
@@ -375,7 +375,7 @@ fn identity_preserves_spelling_and_accounts_for_gaps_and_unreadable_entries() {
     for (name, id) in [("A", ""), ("B", "  "), ("C", " x ")] {
         source.file(
             &format!("{name}/overtone.mod.toml"),
-            &format!("format = 98\nid = '{id}'"),
+            &format!("format = 99\nid = '{id}'"),
         );
     }
     let browse = Selection::descriptions().allow_gaps();
@@ -396,12 +396,12 @@ fn identity_preserves_spelling_and_accounts_for_gaps_and_unreadable_entries() {
     assert!(matches!(view.resolve(" x "), Resolution::Indeterminate));
     assert!(browse.at(&source, "C").is_ok());
     source.denied = None;
-    source.file("D/overtone.mod.toml", "format = 99\nid = 'd'");
+    source.file("D/overtone.mod.toml", "format = 100\nid = 'd'");
     assert!(matches!(
         browse.inspect(&source).unwrap().resolve(" x "),
         Resolution::Unique(_)
     ));
-    source.file("E/overtone.mod.toml", "format = 98\nid = ' x '");
+    source.file("E/overtone.mod.toml", "format = 99\nid = ' x '");
     assert!(
         matches!(browse.inspect(&source).unwrap().resolve(" x "),Resolution::Ambiguous(entries) if entries.len()==2)
     );
@@ -411,29 +411,29 @@ fn identity_preserves_spelling_and_accounts_for_gaps_and_unreadable_entries() {
 fn an_unusable_description_blocks_a_lookup_only_if_its_id_is_in_doubt() {
     use repertoire::{Resolution, Selection};
     let known = [
-        "format = 99\nid = 'y'\nname = 'Light'",
+        "format = 100\nid = 'y'\nname = 'Light'",
         "format = 97\nid = 'y'\nname = 'Light'",
         "id = 'y'\nname = 'Light'",
-        "format = 98\nid = 'y'\nname = 'Light'\nauthro = 'x'",
-        "format = 98\nid = 'y'\nname = 'Light'\n[option.hood]\nbroken",
-        "format = 98\nid = 'y'\nname = 'Light'\n[option.hood]\nid = 3\nid = 4",
+        "format = 99\nid = 'y'\nname = 'Light'\nauthro = 'x'",
+        "format = 99\nid = 'y'\nname = 'Light'\n[option.hood]\nbroken",
+        "format = 99\nid = 'y'\nname = 'Light'\n[option.hood]\nid = 3\nid = 4",
     ];
     let doubtful = [
-        "format = 98\nid 'y'",
-        "format = 98\nid = 'y'\nid = 'z'",
-        "format = 98\nid = 3",
-        "format = 98\nid = 'y",
-        "format = 98\nabout = \"\"\"\nid = 'y'",
-        "format = 98\n[id]\nvalue = 'y'",
+        "format = 99\nid 'y'",
+        "format = 99\nid = 'y'\nid = 'z'",
+        "format = 99\nid = 3",
+        "format = 99\nid = 'y",
+        "format = 99\nabout = \"\"\"\nid = 'y'",
+        "format = 99\n[id]\nvalue = 'y'",
         "",
-        "format = 99\nname = 'Light'",
-        "format = 99\n[mod]\nid = 'y'",
-        "format = 99\nmod.id = 'y'",
-        "format = 98\nID = 'y'",
-        "format = 98\n\u{a0}id = 'y'",
-        "format = 98\n[id = 'y']",
-        "format = 98\n[name] = 'Light'\nid = 'y'",
-        "format = 98\n[]\nid = 'y'",
+        "format = 100\nname = 'Light'",
+        "format = 100\n[mod]\nid = 'y'",
+        "format = 100\nmod.id = 'y'",
+        "format = 99\nID = 'y'",
+        "format = 99\n\u{a0}id = 'y'",
+        "format = 99\n[id = 'y']",
+        "format = 99\n[name] = 'Light'\nid = 'y'",
+        "format = 99\n[]\nid = 'y'",
     ];
     for (text, settled) in known
         .map(|text| (text, true))
@@ -441,7 +441,7 @@ fn an_unusable_description_blocks_a_lookup_only_if_its_id_is_in_doubt() {
         .chain(doubtful.map(|text| (text, false)))
     {
         let mut source = Library::default();
-        source.file("Good/overtone.mod.toml", "format = 98\nid = 'x'");
+        source.file("Good/overtone.mod.toml", "format = 99\nid = 'x'");
         source.file("Other/overtone.mod.toml", text);
         let view = Selection::descriptions().inspect(&source).unwrap();
         let other = &view.entries()[1];
@@ -477,7 +477,7 @@ fn an_unusable_description_blocks_a_lookup_only_if_its_id_is_in_doubt() {
 #[test]
 fn record_diagnostics_reference_the_original_bytes() {
     let mut source = Library::default();
-    source.file("A/overtone.mod.toml", "format = 98");
+    source.file("A/overtone.mod.toml", "format = 99");
     let bad = "version = 24\nderive = 'wrong'";
     source.file("A/.overtone/import.toml", bad);
     let version = "version = 700";

@@ -2,6 +2,12 @@
 
 What a program that uses Repertoire notices in each version, newest first.
 
+## Unreleased
+
+**Description format 99 is the one read.** Bring a description of 98 to 99 before you
+inspect it. Until then `description()` answers that its version is behind, and
+`Entry::header` still gives its ID and name.
+
 ## 0.3.0
 
 **One unusable description no longer blocks every ID lookup.** `resolve` answered

@@ -13,7 +13,7 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering::Relaxed};
 use std::thread::{self, ThreadId};
 
 const WIDTH: usize = 512;
-const BODY: &[u8] = b"format = 98\nid = 'same'\n# preserved\r\n";
+const BODY: &[u8] = b"format = 99\nid = 'same'\n# preserved\r\n";
 
 enum Event {
     None,
@@ -106,7 +106,7 @@ impl Source for Tree {
         let read = self.reads.fetch_add(1, Relaxed) + 1;
         match self.event {
             Event::CancelRead(n) if read == n => self.stop.store(true, Relaxed),
-            Event::ChangeDocument if read > self.width => return Ok(Box::new(&b"format = 98"[..])),
+            Event::ChangeDocument if read > self.width => return Ok(Box::new(&b"format = 99"[..])),
             _ => {}
         }
         Ok(Box::new(BODY))
