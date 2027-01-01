@@ -23,9 +23,35 @@ for entry in view.matching("sample") {
 ```
 
 A snapshot owns the bytes it can expose. Use the relative folder to identify a row
-in that snapshot. `matching` returns every readable description with the specified
-nonempty ID in path order. Empty, missing and unreadable IDs never match.
-One match among readable entries cannot establish uniqueness among unreadable ones.
+in that snapshot.
+
+## Find a mod by ID
+
+`Entry::header` gives the ID and name at the top of a description. It is available
+even if the description has an unsupported format, an unknown key or a mistake further
+down. Use it to label and identify a mod. It says nothing about the rest of the file.
+
+`resolve` compares the IDs of the whole library.
+
+| Answer | When |
+| --- | --- |
+| `Unique` | One mod has the ID and every other entry is identified |
+| `Ambiguous` | Two or more mods have the ID |
+| `Missing` | Every entry is identified and none has the ID |
+| `Indeterminate` | The ID is blank, or an entry that could hold it is in doubt |
+
+An entry found this way may have an unavailable description. Check `description()`
+before using it. An answer is in doubt in any of these cases:
+
+* The view covers one folder or has gaps, so `complete_inventory()` is false.
+* The selection leaves out descriptions.
+* An entry is not identified. Its description is unavailable and no ID could be read at
+  its top. It may be damaged there, or a later format may keep the ID elsewhere. To tell
+  a person which mods to look at, list the entries where `identified()` is false.
+
+`matching` returns every entry with the ID in path order and leaves the rest to you.
+`declared_id` discards whitespace-only declarations and preserves the exact spelling of
+all other IDs.
 
 ## Choose the inputs for an operation
 
@@ -40,12 +66,6 @@ A caller can opt into `allow_gaps()` and display each inaccessible subtree from
 `gaps()`. Root failures still fail the call. A targeted view and a view with
 gaps both report `complete_inventory() == false`. Never silently omit inaccessible
 in-scope directories in an adapter.
-
-Use `resolve` when the distinction matters. Two visible matches establish
-`Ambiguous`. A `Unique` or `Missing` result requires complete evidence within
-the source's visible scope. A blank query or insufficient evidence yields
-`Indeterminate`. `declared_id` discards whitespace-only declarations and
-preserves the exact spelling of all other IDs.
 
 ## Control a scan
 
@@ -86,12 +106,13 @@ result if cancellation raced with completion.
 | --- | --- |
 | `Snapshot::stamp` | Ordered name and number pairs |
 | `Snapshot::profile` | Effective profile version |
+| `Entry::header` | ID and name, as an `Option` without a source or an issue |
 | `Entry::description` | Format and optional ID, display name and game |
 | `Entry::export` | Effective export version |
 | `Entry::state` | Effective state version |
 | `Entry::import` | Import version and recorded producer revision |
 
-Each accessor returns a `Document<T>`. Its `value()` and `source()` share a result.
+Every accessor but `header` returns a `Document<T>`. Its `value()` and `source()` share a result.
 The source is the original UTF-8 text. Pass that text directly to a more specialized
 reader if you need additional fields. The version alone says nothing about the
 presence or validity of any particular referenced asset.
@@ -130,18 +151,3 @@ assert_eq!(newer.theirs, "8");
 
 This comparison cannot establish completeness or authorize a write. See the
 [design decisions](docs/DESIGN.md) for the distinction between stamp projections.
-
-## Upgrading from 0.1
-
-* Read the effective version with `value()?.version()` on `ExportInfo`,
-  `StateInfo` and `ProfileInfo` after handling document errors. These types
-  describe readable headers and their file gates. Validate references,
-  settings and assets separately before relying on them.
-* Match `Issue::Version { standing, span }` and handle missing fields,
-  malformed declarations and stamp errors separately. A span indexes the
-  original bytes. Keep a fallback for new diagnostics.
-* Use `stamp::checked` on strict UTF-8 for existing files. Reserve `decode`
-  for reproducing historical comparisons. Handle absence in the storage layer.
-  Empty documents, duplicate keys, invalid numbers and sections fail the check.
-* Review whitespace-only IDs and code that previously assumed a single
-  readable match was conclusive. Use `resolve` for identity decisions.

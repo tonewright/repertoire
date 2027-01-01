@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2027 stringwright
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Wide discovery, verification and cooperative cancellation.
 #![cfg(feature = "inspection")]
 

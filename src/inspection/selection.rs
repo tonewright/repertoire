@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2027 stringwright
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Explicit observation scope and input budgets.
 
 use super::{Failure, Limits, Snapshot, Source};

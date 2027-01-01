@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2027 stringwright
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Membership and coverage for a complete walk or one explicitly addressed folder.
 
 use super::{Child, Failure, Source, checkpoint};

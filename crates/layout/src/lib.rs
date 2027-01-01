@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2027 stringwright
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Relative names and portable discovery rules for an installed library.
 
 use std::ffi::OsStr;

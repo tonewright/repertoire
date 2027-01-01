@@ -1,5 +1,7 @@
 # Inspection rules
 
+**Status:** built, 2027-01-01. Which folders count as mods, how each file is checked and what a view guarantees.
+
 ## Discovery
 
 Walk from the library directory, accepting folders at depths 1 through 7
@@ -28,6 +30,11 @@ a stronger host-supplied source when path substitution is possible.
 
 The [case table](../cases/inspection.tsv) records version combinations for this pin.
 Its result column describes the description. A dash denotes an absent record.
+
+The ID and name above a description's first table are read before its gate, whatever
+the format number. They are unavailable if the text is not UTF-8, the ID is not a
+string or a syntax fault lies above the first table.
+
 State and profile report their effective versions under Stave's rules. They do
 not certify every setting. An import's own derive is its provenance. A library
 stamp cannot supply missing provenance.

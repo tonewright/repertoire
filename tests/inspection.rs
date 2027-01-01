@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2027 stringwright
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Read-only snapshot conformance.
 
 #![cfg(feature = "inspection")]
@@ -227,7 +230,7 @@ fn identities_are_never_minted_or_silently_disambiguated() {
     }
     let view = inspect(&source).unwrap();
     let matches: Vec<_> = view.matching("x").map(|m| m.folder()).collect();
-    assert_eq!(matches, [Path::new("A"), Path::new("B")]);
+    assert_eq!(matches, ["A", "B", "Corrupt"].map(Path::new));
     assert!(view.matching("").next().is_none());
     assert_eq!(view.entries()[1].description().value().unwrap().id(), None);
 
@@ -393,15 +396,82 @@ fn identity_preserves_spelling_and_accounts_for_gaps_and_unreadable_entries() {
     assert!(matches!(view.resolve(" x "), Resolution::Indeterminate));
     assert!(browse.at(&source, "C").is_ok());
     source.denied = None;
-    source.file("D/overtone.mod.toml", "format = 99");
+    source.file("D/overtone.mod.toml", "format = 99\nid = 'd'");
     assert!(matches!(
         browse.inspect(&source).unwrap().resolve(" x "),
-        Resolution::Indeterminate
+        Resolution::Unique(_)
     ));
     source.file("E/overtone.mod.toml", "format = 98\nid = ' x '");
     assert!(
         matches!(browse.inspect(&source).unwrap().resolve(" x "),Resolution::Ambiguous(entries) if entries.len()==2)
     );
+}
+
+#[test]
+fn an_unusable_description_blocks_a_lookup_only_if_its_id_is_in_doubt() {
+    use repertoire::{Resolution, Selection};
+    let known = [
+        "format = 99\nid = 'y'\nname = 'Light'",
+        "format = 97\nid = 'y'\nname = 'Light'",
+        "id = 'y'\nname = 'Light'",
+        "format = 98\nid = 'y'\nname = 'Light'\nauthro = 'x'",
+        "format = 98\nid = 'y'\nname = 'Light'\n[option.hood]\nbroken",
+        "format = 98\nid = 'y'\nname = 'Light'\n[option.hood]\nid = 3\nid = 4",
+    ];
+    let doubtful = [
+        "format = 98\nid 'y'",
+        "format = 98\nid = 'y'\nid = 'z'",
+        "format = 98\nid = 3",
+        "format = 98\nid = 'y",
+        "format = 98\nabout = \"\"\"\nid = 'y'",
+        "format = 98\n[id]\nvalue = 'y'",
+        "",
+        "format = 99\nname = 'Light'",
+        "format = 99\n[mod]\nid = 'y'",
+        "format = 99\nmod.id = 'y'",
+        "format = 98\nID = 'y'",
+        "format = 98\n\u{a0}id = 'y'",
+        "format = 98\n[id = 'y']",
+        "format = 98\n[name] = 'Light'\nid = 'y'",
+        "format = 98\n[]\nid = 'y'",
+    ];
+    for (text, settled) in known
+        .map(|text| (text, true))
+        .into_iter()
+        .chain(doubtful.map(|text| (text, false)))
+    {
+        let mut source = Library::default();
+        source.file("Good/overtone.mod.toml", "format = 98\nid = 'x'");
+        source.file("Other/overtone.mod.toml", text);
+        let view = Selection::descriptions().inspect(&source).unwrap();
+        let other = &view.entries()[1];
+        assert!(other.description().value().is_err(), "{text}");
+        assert_eq!(other.identified(), settled, "{text}");
+        if settled {
+            assert_eq!(other.header().unwrap().name(), Some("Light"), "{text}");
+            assert!(matches!(view.resolve("x"), Resolution::Unique(_)), "{text}");
+            assert!(
+                matches!(view.resolve("y"), Resolution::Unique(e) if e.folder() == Path::new("Other")),
+                "{text}"
+            );
+            assert!(matches!(view.resolve("z"), Resolution::Missing), "{text}");
+        } else {
+            for id in ["x", "y", "z"] {
+                assert!(
+                    matches!(view.resolve(id), Resolution::Indeterminate),
+                    "{text}"
+                );
+            }
+        }
+    }
+    let mut source = Library::default();
+    source
+        .files
+        .insert("A/overtone.mod.toml".into(), b"id = 'x'\n#\xff".into());
+    let view = Selection::descriptions().inspect(&source).unwrap();
+    assert!(view.entries()[0].header().is_none());
+    assert!(!view.entries()[0].identified());
+    assert!(matches!(view.resolve("x"), Resolution::Indeterminate));
 }
 
 #[test]

@@ -1,6 +1,9 @@
+// SPDX-FileCopyrightText: 2027 stringwright
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Capture and verify an observation using only the two operations in Source.
 
-use crate::{Description, Document, Provenance, documents, stamp};
+use crate::{Description, Document, Header, Provenance, documents, stamp};
 use std::{
     io,
     path::{Path, PathBuf},
@@ -86,6 +89,7 @@ impl std::error::Error for Failure {
 #[derive(Debug)]
 pub struct Entry {
     folder: PathBuf,
+    header: Option<Header>,
     description: Document<Description>,
     export: Document<ExportInfo>,
     state: Document<StateInfo>,
@@ -96,6 +100,19 @@ impl Entry {
     /// Location relative to the library.
     pub fn folder(&self) -> &Path {
         &self.folder
+    }
+    /// The declared ID and name, available even if [`Self::description`] is not.
+    /// `None` if the description was not selected, its bytes could not be read as text
+    /// or its opening lines do not settle the ID.
+    pub fn header(&self) -> Option<&Header> {
+        self.header.as_ref()
+    }
+    /// Whether a lookup can rely on this entry. Either its header declares an ID or its
+    /// whole description is readable and declares none. A refused description without an
+    /// ID may keep it where this version does not look.
+    pub fn identified(&self) -> bool {
+        let declared = self.header().is_some_and(|header| header.id().is_some());
+        declared || self.description.value().is_ok()
     }
     /// Description metadata, gated by the description's own format.
     pub fn description(&self) -> &Document<Description> {
@@ -121,11 +138,13 @@ impl Entry {
 pub enum Resolution<'a> {
     /// A complete inventory contains no such ID.
     Missing,
-    /// Exactly one match among all descriptions in this source’s visible inventory.
+    /// Exactly one match among all headers in this source’s visible inventory. Its
+    /// description may still be unavailable.
     Unique(&'a Entry),
-    /// Multiple readable entries already establish ambiguity.
+    /// Multiple entries already establish ambiguity.
     Ambiguous(Vec<&'a Entry>),
-    /// A limited scope, failed read or blank query prevents a definitive result.
+    /// A limited scope, an entry that is not [`Entry::identified`] or a blank query
+    /// prevents a definitive result.
     Indeterminate,
 }
 
@@ -137,7 +156,7 @@ pub struct Snapshot {
     entries: Vec<Entry>,
     gaps: Vec<Gap>,
     complete_inventory: bool,
-    complete_descriptions: bool,
+    all_identified: bool,
 }
 
 impl Snapshot {
@@ -163,7 +182,8 @@ impl Snapshot {
         self.complete_inventory
     }
 
-    /// Resolve across all installed descriptions without inventing identities.
+    /// Resolve across all installed mods without inventing identities. A description that
+    /// cannot be used still counts when its header declares an ID.
     pub fn resolve(&self, id: &str) -> Resolution<'_> {
         if crate::declared_id(id).is_none() {
             return Resolution::Indeterminate;
@@ -175,21 +195,21 @@ impl Snapshot {
             many.extend(found);
             return Resolution::Ambiguous(many);
         }
-        if !self.complete_inventory || !self.complete_descriptions {
+        if !self.complete_inventory || !self.all_identified {
             return Resolution::Indeterminate;
         }
         first.map_or(Resolution::Missing, Resolution::Unique)
     }
 
-    /// Every readable description declaring exactly this nonempty ID. A duplicate
-    /// stays ambiguous. Unreadable descriptions cannot establish uniqueness.
+    /// Every entry whose header declares exactly this nonempty ID, in path order. Check
+    /// each description before using it.
     pub fn matching<'a, 'b>(
         &'a self,
         id: &'b str,
     ) -> impl Iterator<Item = &'a Entry> + use<'a, 'b> {
-        self.entries.iter().filter(move |entry| {
-            entry.description.value().ok().and_then(Description::id) == Some(id)
-        })
+        self.entries
+            .iter()
+            .filter(move |entry| entry.header().and_then(Header::id) == Some(id))
     }
 }
 
@@ -285,8 +305,11 @@ fn capture(
     for folder in &inventory.folders {
         checkpoint(cancel)?;
         let mut read = |name| capture(&folder.join(name));
+        let mut header = None;
         let description = if selection.description {
-            Document::read(read(DESCRIPTION)?, documents::description)
+            Document::read(read(DESCRIPTION)?, |text| {
+                documents::description(text, &mut header)
+            })
         } else {
             Document::unselected()
         };
@@ -294,6 +317,7 @@ fn capture(
             return Err(Failure::Stale);
         }
         entries.push(Entry {
+            header,
             description,
             export: if selection.export {
                 Document::read(read(EXPORT)?, documents::export)
@@ -347,11 +371,11 @@ fn capture(
         Err(why) => return Err(why),
         Ok(_) => return Err(Failure::Stale),
     }
-    let complete_descriptions = entries.iter().all(|e| e.description.value().is_ok());
+    let all_identified = entries.iter().all(Entry::identified);
     checkpoint(cancel)?;
     Ok(Snapshot {
         complete_inventory: target.is_none() && inventory.gaps.is_empty(),
-        complete_descriptions,
+        all_identified,
         gaps: inventory.gaps,
         stamp,
         profile,
