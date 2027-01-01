@@ -29,7 +29,7 @@ pub fn reserved(name: &str) -> bool {
 
 /// A metadata directory written by the macOS archiver.
 pub fn mac_archive(name: &str) -> bool {
-    name.eq_ignore_ascii_case("__MACOSX")
+    name.eq_ignore_ascii_case("__macosx")
 }
 
 /// A backup, staging or restore folder written by Integrated Mod Manager.
@@ -62,8 +62,8 @@ fn imm_lower(name: &str) -> bool {
         || stamped
 }
 
-#[cfg(feature = "inspection")]
-pub(crate) fn content(name: &OsStr) -> bool {
+/// Whether to descend into this folder when walking an installed library.
+pub fn content(name: &OsStr) -> bool {
     let name = name.to_string_lossy();
     !reserved(&name) && !mac_archive(&name) && !imm_folder(&name)
 }

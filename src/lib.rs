@@ -3,7 +3,7 @@
 //! The default feature exposes a read-only source and immutable snapshots. Hosts that
 //! only compare existing stamps can select the `stamp` feature alone.
 
-pub mod layout;
+pub use repertoire_layout as layout;
 #[cfg(feature = "stamp")]
 pub mod stamp;
 

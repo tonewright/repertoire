@@ -1,3 +1,7 @@
+[workspace]
+members = ["crates/layout"]
+resolver = "3"
+
 [package]
 name = "repertoire"
 version = "0.1.0"
@@ -8,7 +12,7 @@ license = "GPL-3.0-or-later"
 repository = "https://github.com/tonewright/repertoire"
 readme = "README.md"
 publish = false
-include = ["src/**", "examples/**", "tests/**", "cases/**", "docs/**", "README.md", "API.md", "CONTRIBUTING.md", "DECISIONS.md", "SECURITY.md", "RELEASING.md", "rust-toolchain.toml", "LICENSE", "tools/check.py"]
+include = ["crates/layout/Cargo.toml", "crates/layout/src/**", "src/**", "examples/**", "tests/**", "cases/**", "docs/**", "README.md", "API.md", "CONTRIBUTING.md", "DECISIONS.md", "SECURITY.md", "RELEASING.md", "rust-toolchain.toml", "LICENSE", "tools/check.py"]
 
 [features]
 default = ["inspection"]
@@ -16,6 +20,7 @@ stamp = ["dep:file-version", "dep:stave-doc"]
 inspection = ["stamp", "dep:blake3-digest", "dep:stave-intent", "dep:stave-records", "dep:stave-schema"]
 
 [dependencies]
+repertoire-layout = { path = "crates/layout" }
 file-version = { optional = true, git = "https://github.com/tonewright/stave", rev = "d2b35734e231f5eb716f0df181ef55efb8f17d69" }
 stave-doc = { optional = true, git = "https://github.com/tonewright/stave", rev = "d2b35734e231f5eb716f0df181ef55efb8f17d69" }
 blake3-digest = { git = "https://github.com/tonewright/stave", rev = "d2b35734e231f5eb716f0df181ef55efb8f17d69", optional = true }

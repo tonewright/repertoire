@@ -223,3 +223,66 @@ fn identities_are_never_minted_or_silently_disambiguated() {
         Err(Issue::Declaration(_))
     ));
 }
+
+#[test]
+fn file_limits_isolate_the_document_and_total_limits_refuse_the_snapshot() {
+    use repertoire::{Limits, inspect_with_limits};
+    let mut source = Library::default();
+    for folder in ["A", "B"] {
+        source.file(&format!("{folder}/overtone.mod.toml"), "format = 98");
+    }
+    source.file("A/.overtone/export.toml", "export = 36\n");
+    let mut limits = Limits {
+        per_file: 11,
+        total: 22,
+    };
+    let view = inspect_with_limits(&source, limits).unwrap();
+    assert_eq!(
+        view.entries()[0].export().value(),
+        Err(&Issue::Access(io::ErrorKind::FileTooLarge))
+    );
+    assert!(
+        view.entries()
+            .iter()
+            .all(|e| e.description().value().is_ok())
+    );
+    limits.total -= 1;
+    assert!(matches!(
+        inspect_with_limits(&source, limits),
+        Err(Failure::Budget)
+    ));
+}
+
+#[test]
+fn discovery_ignores_metadata_and_backups_and_keeps_real_nested_mods() {
+    let mut source = Library::default();
+    for folder in [
+        "",
+        ".hidden/",
+        "__MACOSX/",
+        "$Recycle.Bin/",
+        "DISABLED_IMM_INI_BACKUP/",
+        "imm_temp_12/",
+        "Old-restore-2026-03-04-00-12-01/",
+        "a/b/c/d/e/f/g/h/",
+        "a/b/c/d/e/f/g/",
+        "imm_temp_name/",
+    ] {
+        source.file(&format!("{folder}overtone.mod.toml"), "format = 98");
+    }
+    source
+        .files
+        .insert("imm_temp_name/.overtone/import.toml".into(), vec![255]);
+    let view = inspect(&source).unwrap();
+    let folders: Vec<_> = view.entries().iter().map(|e| e.folder()).collect();
+    assert_eq!(
+        folders,
+        [Path::new("a/b/c/d/e/f/g"), Path::new("imm_temp_name")]
+    );
+    assert_eq!(
+        view.entries()[1].import().source(),
+        Err(&Issue::Encoding(0))
+    );
+    source.file("../overtone.mod.toml", "format = 98");
+    assert!(matches!(inspect(&source), Err(Failure::Discovery(_))));
+}

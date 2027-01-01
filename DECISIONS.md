@@ -1,0 +1,10 @@
+# Decisions
+
+| Decision | Evidence |
+| --- | --- |
+| [Read each file independently](docs/DESIGN.md#1-read-each-file-independently) | [Mixed versions](cases/inspection.tsv) |
+| [Keep observations immutable](docs/DESIGN.md#2-keep-observations-immutable) | [Concurrent changes and identity](tests/inspection.rs) |
+| [Preserve historical comparisons](docs/DESIGN.md#3-preserve-historical-comparisons) | [Stamp tests](tests/stamp.rs) |
+| [Separate discovery from storage](docs/DESIGN.md#4-separate-discovery-from-storage) | [Directory adapter](src/inspection/directory.rs) |
+
+See the [API guide](API.md) and [inspection rules](docs/INSPECTION.md) for caller responsibilities.

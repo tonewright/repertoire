@@ -167,11 +167,16 @@ version = "0.1.0"
 dependencies = [
  "blake3-digest",
  "file-version",
+ "repertoire-layout",
  "stave-doc",
  "stave-intent",
  "stave-records",
  "stave-schema",
 ]
+
+[[package]]
+name = "repertoire-layout"
+version = "0.1.0"
 
 [[package]]
 name = "rustversion"
