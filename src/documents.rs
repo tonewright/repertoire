@@ -53,7 +53,7 @@ pub enum Issue {
 #[derive(Debug)]
 pub struct Document<T> {
     revision: Revision,
-    read: Result<(String, T), Issue>,
+    read: Result<(Box<str>, T), Issue>,
 }
 
 impl<T> Document<T> {
@@ -69,7 +69,7 @@ impl<T> Document<T> {
 
     /// Exact source text, for a further owner-specific query on the same bytes.
     pub fn source(&self) -> Result<&str, &Issue> {
-        self.read.as_ref().map(|(text, _)| text.as_str())
+        self.read.as_ref().map(|(text, _)| text.as_ref())
     }
 
     pub(crate) fn unselected() -> Self {
@@ -93,7 +93,7 @@ impl<T> Document<T> {
                 String::from_utf8(bytes)
                     .map_err(|why| Issue::Encoding(why.utf8_error().valid_up_to()))
             })
-            .and_then(|text| parse(&text).map(|value| (text, value)));
+            .and_then(|text| parse(&text).map(|value| (text.into_boxed_str(), value)));
         Self { revision, read }
     }
 }

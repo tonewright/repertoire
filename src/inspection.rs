@@ -4,6 +4,7 @@ use crate::{Description, Document, Provenance, documents, stamp};
 use std::{
     io,
     path::{Path, PathBuf},
+    sync::atomic::{AtomicBool, Ordering},
 };
 
 mod discovery;
@@ -26,6 +27,13 @@ pub trait Source {
     /// Within this scope, report inaccessible directories as errors. Silently
     /// omitting in-scope entries can give a false uniqueness result.
     fn list(&self, relative: &Path) -> io::Result<Vec<Child>>;
+    /// Opt in to concurrent directory listings by returning `Some(self)`.
+    /// The returned source must enumerate the same namespace with the same rules.
+    /// Only `list` calls can overlap. The default keeps all operations serial.
+    fn concurrent_listings(&self) -> Option<&(dyn Source + Sync)> {
+        None
+    }
+
     /// Read one relative path. Only an absent file should return `NotFound`.
     fn reader(&self, relative: &Path) -> io::Result<Box<dyn io::Read + '_>>;
 }
@@ -49,12 +57,15 @@ pub enum Failure {
     Stale,
     /// Total document bytes exceed the caller’s capture budget.
     Budget,
+    /// The caller stopped the observation. No partial view was returned.
+    Cancelled,
 }
 
 impl std::fmt::Display for Failure {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::Discovery(e) => write!(f, "cannot list the library: {e}"),
+            Self::Cancelled => f.write_str("library inspection cancelled"),
             Self::Budget => f.write_str("library exceeds the capture budget"),
             Self::Stale => f.write_str("the library changed during inspection"),
         }
@@ -65,7 +76,7 @@ impl std::error::Error for Failure {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
             Self::Discovery(e) => Some(e),
-            Self::Stale | Self::Budget => None,
+            Self::Stale | Self::Budget | Self::Cancelled => None,
         }
     }
 }
@@ -213,10 +224,19 @@ pub fn inspect_with_limits(source: &dyn Source, limits: Limits) -> Result<Snapsh
     Selection::all().with_limits(limits).inspect(source)
 }
 
+fn checkpoint(cancel: &AtomicBool) -> Result<(), Failure> {
+    if cancel.load(Ordering::Relaxed) {
+        Err(Failure::Cancelled)
+    } else {
+        Ok(())
+    }
+}
+
 fn capture(
     source: &dyn Source,
     selection: Selection,
     target: Option<&Path>,
+    cancel: &AtomicBool,
 ) -> Result<Snapshot, Failure> {
     use std::io::Read;
     let limits = selection.limits;
@@ -233,13 +253,17 @@ fn capture(
         Ok(contents)
     };
     let discover = || match target {
-        Some(folder) => Inventory::target(source, folder),
-        None => Inventory::walk(source, selection.partial),
+        Some(folder) => Inventory::target(source, folder, cancel),
+        None => Inventory::walk(source, selection.partial, selection.serial, cancel),
     };
+    checkpoint(cancel)?;
     let inventory = discover()?;
+    checkpoint(cancel)?;
     let mut remaining = limits.total;
     let mut capture = |path: &Path| {
+        checkpoint(cancel)?;
         let input = read_file(path);
+        checkpoint(cancel)?;
         if let Ok(bytes) = &input {
             remaining = remaining
                 .checked_sub(bytes.len() as u64)
@@ -259,6 +283,7 @@ fn capture(
     };
     let mut entries = Vec::with_capacity(inventory.folders.len());
     for folder in &inventory.folders {
+        checkpoint(cancel)?;
         let mut read = |name| capture(&folder.join(name));
         let description = if selection.description {
             Document::read(read(DESCRIPTION)?, documents::description)
@@ -288,36 +313,45 @@ fn capture(
             folder: folder.clone(),
         });
     }
-    let changed = |path: &Path, observed| {
-        observed != Revision::Unobserved && documents::revision(&read_file(path)) != observed
+    let verify = |path: &Path, observed| {
+        if observed != Revision::Unobserved {
+            checkpoint(cancel)?;
+            let revision = documents::revision(&read_file(path));
+            checkpoint(cancel)?;
+            if revision != observed {
+                return Err(Failure::Stale);
+            }
+        }
+        Ok(())
     };
     for entry in &entries {
+        checkpoint(cancel)?;
         for (name, observed) in [
             (DESCRIPTION, entry.description.revision()),
             (EXPORT, entry.export.revision()),
             (STATE, entry.state.revision()),
             (IMPORT, entry.import.revision()),
         ] {
-            if observed != Revision::Unobserved && changed(&entry.folder.join(name), observed) {
-                return Err(Failure::Stale);
+            if observed != Revision::Unobserved {
+                verify(&entry.folder.join(name), observed)?;
             }
         }
     }
-    if changed(Path::new(PROFILE), profile.revision())
-        || changed(Path::new(LIBRARY_STAMP), stamp.revision())
-    {
-        return Err(Failure::Stale);
-    }
+    verify(Path::new(PROFILE), profile.revision())?;
+    verify(Path::new(LIBRARY_STAMP), stamp.revision())?;
     match discover() {
         Ok(next) if next == inventory => {}
-        Err(Failure::Discovery(why)) if why.kind() != io::ErrorKind::NotFound => {
-            return Err(Failure::Discovery(why));
+        Err(Failure::Discovery(why)) if why.kind() == io::ErrorKind::NotFound => {
+            return Err(Failure::Stale);
         }
-        _ => return Err(Failure::Stale),
+        Err(why) => return Err(why),
+        Ok(_) => return Err(Failure::Stale),
     }
+    let complete_descriptions = entries.iter().all(|e| e.description.value().is_ok());
+    checkpoint(cancel)?;
     Ok(Snapshot {
         complete_inventory: target.is_none() && inventory.gaps.is_empty(),
-        complete_descriptions: entries.iter().all(|e| e.description.value().is_ok()),
+        complete_descriptions,
         gaps: inventory.gaps,
         stamp,
         profile,

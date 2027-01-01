@@ -52,6 +52,10 @@ fn metadata(path: &Path) -> io::Result<fs::Metadata> {
 }
 
 impl Source for Directory {
+    fn concurrent_listings(&self) -> Option<&(dyn Source + Sync)> {
+        Some(self)
+    }
+
     fn list(&self, relative: &Path) -> io::Result<Vec<Child>> {
         let mut path = self.root.clone();
         metadata(&path)?;

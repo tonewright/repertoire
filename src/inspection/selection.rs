@@ -1,7 +1,7 @@
 //! Explicit observation scope and input budgets.
 
 use super::{Failure, Limits, Snapshot, Source};
-use std::path::Path;
+use std::{path::Path, sync::atomic::AtomicBool};
 
 /// Documents to capture. Each call creates a fresh immutable observation.
 #[derive(Clone, Copy, Debug)]
@@ -13,6 +13,7 @@ pub struct Selection {
     pub(super) profile: bool,
     pub(super) stamp: bool,
     pub(super) partial: bool,
+    pub(super) serial: bool,
     pub(super) limits: Limits,
 }
 
@@ -27,6 +28,7 @@ impl Selection {
             profile: false,
             stamp: false,
             partial: false,
+            serial: false,
             limits: Limits::default(),
         }
     }
@@ -93,14 +95,41 @@ impl Selection {
         self
     }
 
+    /// Keep discovery on the calling thread even if the source supports parallel listing.
+    #[must_use]
+    pub fn serial(mut self) -> Self {
+        self.serial = true;
+        self
+    }
+
     /// Observe the selected documents across the library.
     pub fn inspect(self, source: &dyn Source) -> Result<Snapshot, Failure> {
-        super::capture(source, self, None)
+        self.inspect_cancellable(source, &AtomicBool::new(false))
+    }
+
+    /// As [`Self::inspect`], checking the flag between listings and document reads.
+    /// Leave the flag set until the call returns. An ongoing I/O operation may finish.
+    pub fn inspect_cancellable(
+        self,
+        source: &dyn Source,
+        cancel: &AtomicBool,
+    ) -> Result<Snapshot, Failure> {
+        super::capture(source, self, None, cancel)
     }
 
     /// Observe one existing relative folder through its visible ancestors.
     /// This does not establish uniqueness across the library.
     pub fn at(self, source: &dyn Source, folder: impl AsRef<Path>) -> Result<Snapshot, Failure> {
-        super::capture(source, self, Some(folder.as_ref()))
+        self.at_cancellable(source, folder, &AtomicBool::new(false))
+    }
+
+    /// As [`Self::at`], with the same cancellation rules as [`Self::inspect_cancellable`].
+    pub fn at_cancellable(
+        self,
+        source: &dyn Source,
+        folder: impl AsRef<Path>,
+        cancel: &AtomicBool,
+    ) -> Result<Snapshot, Failure> {
+        super::capture(source, self, Some(folder.as_ref()), cancel)
     }
 }
