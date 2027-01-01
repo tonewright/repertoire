@@ -1,0 +1,16 @@
+version: 2
+updates:
+  - package-ecosystem: cargo
+    directory: "/"
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 3
+    # A project that meets Repertoire in one build must pin the same Stave commit, so these move by hand.
+    ignore:
+      - dependency-name: "blake3-digest"
+      - dependency-name: "file-version"
+      - dependency-name: "stave-*"
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: monthly

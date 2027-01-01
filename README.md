@@ -1,6 +1,6 @@
 <h1 align="center">Repertoire</h1>
 
-<p align="center">Read installed mod libraries without changing them.</p>
+<p align="center">List the mods in an Overtone library from Rust, without changing a file.</p>
 
 <p align="center">
   <a href="https://github.com/tonewright/repertoire/actions/workflows/check.yml"><img src="https://github.com/tonewright/repertoire/actions/workflows/check.yml/badge.svg?branch=main&amp;event=push" alt="Check Repertoire"></a>
@@ -10,40 +10,40 @@
 
 <p align="center">
   <a href="#install">Install</a> ·
-  <a href="#inspect-a-library">Example</a> ·
-  <a href="API.md">API</a> ·
-  <a href="docs/INSPECTION.md">Inspection rules</a> ·
-  <a href="cases/inspection.tsv">Test cases</a>
+  <a href="#list-a-library">Example</a> ·
+  <a href="#find-a-mod-by-id">Find a mod</a> ·
+  <a href="#formats">Formats</a> ·
+  <a href="#performance">Performance</a> ·
+  <a href="API.md">API</a>
 </p>
 
-A newer tool updates a library. Your browser can still show the names of mods
-whose descriptions it understands. If one mod uses a newer format, the browser
-can show its folder and explain why the description is unavailable.
+Repertoire is for mod browsers, launchers and other tools that work beside
+[Overtone](https://overtone.tools). Point it at a library and it lists every
+installed mod with its name, ID and file versions.
 
-| Installed files | What the browser can show |
-| --- | --- |
-| Newer producer, readable description | Name, game and any existing ID |
-| Readable description, newer export | Description and a separate export warning |
-| Newer description | Folder and the unsupported format number |
+Overtone updates its files often, and your tool may be older than the library it
+opens. Each file is checked on its own, so your tool keeps what it can still read.
 
-Repertoire returns an immutable snapshot. It never creates a mod ID, takes a
-lock, recovers a save or upgrades files. A successful read grants no permission
-to write.
+| In the library | What your tool can show |
+| :--- | :--- |
+| A newer Overtone wrote it, file formats unchanged | Everything |
+| A mod's export is newer than your tool | The mod's details, and a warning about the export |
+| A mod's description is newer, or has a mistake further down | Its name, ID and folder, and the reason the rest is unavailable |
+
+It takes no lock, makes up no ID and repairs nothing. Reading a library never means
+that your tool may write to it.
 
 ## Install
 
-Use Rust 1.95 or later. To work from a checkout beside your application, add
-the following to your application's `Cargo.toml`.
-
 ```toml
 [dependencies]
-repertoire = { path = "../repertoire" }
+repertoire = { git = "https://github.com/tonewright/repertoire", tag = "v0.3.0" }
 ```
 
-For reproducible builds from Git, pin a reviewed commit with Cargo's `rev` field
-and keep your lockfile under version control.
+Repertoire needs Rust 1.95 or later and a C compiler. It is not on crates.io. Before 1.0
+a minor version may change the API, and the [changelog](CHANGELOG.md) says how to move.
 
-## Inspect a library
+## List a library
 
 ```rust
 use repertoire::{Directory, Selection};
@@ -55,25 +55,79 @@ for gap in view.gaps() {
     eprintln!("{}: {:?}", gap.folder().display(), gap.reason());
 }
 for entry in view.entries() {
-    println!("{}  {:?}", entry.folder().display(), entry.description().value());
+    let name = entry.header().and_then(|header| header.name()).unwrap_or("(unnamed)");
+    match entry.description().value() {
+        Ok(_) => println!("{}  {name}", entry.folder().display()),
+        Err(issue) => println!("{}  {name}  {issue:?}", entry.folder().display()),
+    }
 }
 ```
 
-Run the [complete example](examples/inspect.rs) from this repository with
-a path to an existing library.
+With one mod your tool can read and one written for a later format, it prints:
 
-```sh
-cargo fetch --locked
-cargo run --locked --offline --example inspect -- ./Mods
+```text
+Light  Light Jacket
+Rain  Changing Weather  Version { standing: Newer(99), span: Some(Span { from: 9, to: 11 }) }
 ```
 
-## Choosing what to show
+To try it on a library of yours, run the [example](examples/inspect.rs) from a checkout.
 
-Each file has its own result. Use [the API guide](API.md) to look up declared
-IDs, handle missing records, cancel a scan and retry a stale view. The [inspection rules](docs/INSPECTION.md)
-describe the directory boundary, versions and input limits.
+```sh
+cargo run --locked --example inspect -- path/to/Mods
+```
 
-## Contributing
+## Find a mod by ID
 
-Read the [contribution guide](CONTRIBUTING.md) to run the tests or add a case.
-Repertoire is licensed under [GPL-3.0-or-later](LICENSE).
+`view.resolve("some-id")` tells you whether the library holds a mod.
+
+| Answer | Meaning |
+| :--- | :--- |
+| `Unique` | One mod has this ID |
+| `Ambiguous` | Several do, and all of them are returned |
+| `Missing` | No installed mod has it |
+| `Indeterminate` | The library could not be read well enough to say |
+
+A mod whose description is newer or has a mistake in it still counts, as long as its ID
+can be read. The [API guide](API.md#find-a-mod-by-id) says what leads to `Indeterminate`.
+
+## Formats
+
+[Stave](https://github.com/tonewright/stave) reads the files. This version accepts:
+
+| File | Version |
+| :--- | :--- |
+| `overtone.mod.toml` | `format = 98` |
+| `.overtone/export.toml` | `export = 36` |
+| `.overtone/import.toml` | `version = 1` to `24` |
+| `.overtone/state.toml` | `version = 1`, or none stated |
+| `overtone.profile.toml` | `version = 2`, or none stated |
+| `.overtone/library.toml` | any numbers |
+
+A mod's name and ID are read at the top of the file, whatever its format number is. For the other details of a
+newer format, update Repertoire. The [inspection rules](docs/INSPECTION.md) say which
+folders count as mods and what the limits are.
+
+## Performance
+
+The time grows with the number of folders and the files you select. Each selected file is
+read twice, to catch a change while the library is being read. Large libraries are listed
+on up to four threads.
+
+Choose only the files you need. `Selection::inventory()` opens none, and
+`selection.at(&library, folder)` looks at a single mod.
+
+## When to use something else
+
+| You want to | Use |
+| :--- | :--- |
+| Read or edit a mod's files | [Stave](https://github.com/tonewright/stave) |
+| Check a mod for mistakes | [Audition](https://github.com/tonewright/audition) |
+| Install or repair Overtone | [Backline](https://github.com/tonewright/backline) |
+
+## Project
+
+[Documentation](DECISIONS.md) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) ·
+[Security](SECURITY.md)
+
+Licensed under [GPL-3.0-or-later](LICENSE). A program you distribute with Repertoire in it
+must be under the GPL too.
