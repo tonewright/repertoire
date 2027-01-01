@@ -1,8 +1,11 @@
+// SPDX-FileCopyrightText: 2027 stringwright
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! The only translation from Stave's file readers into owned snapshot data.
 
 use crate::stamp;
 use file_version::Standing;
-use stave_doc::{Parsed, Span};
+use stave_doc::{Kind as Node, Parsed, Span};
 use stave_records::{File, Kind};
 
 /// Observation of the exact bytes at a path. Even an unsupported file has a revision.
@@ -134,6 +137,27 @@ impl Description {
     }
 }
 
+/// The ID and name at the top of a description, above its first table. Read even where
+/// the format is unsupported or the rest of the file is invalid. Use it to identify and
+/// label a mod. Nothing else about the description has been checked.
+#[derive(Debug, Eq, PartialEq)]
+pub struct Header {
+    id: Option<String>,
+    name: Option<String>,
+}
+
+impl Header {
+    /// Declared identifier. `None` settles that the mod has none only if its description
+    /// is readable. See [`crate::Entry::identified`].
+    pub fn id(&self) -> Option<&str> {
+        self.id.as_deref()
+    }
+    /// Display name, if declared as a string.
+    pub fn name(&self) -> Option<&str> {
+        self.name.as_deref()
+    }
+}
+
 /// Values from an actual import record, independent of the library stamp.
 #[derive(Debug, Eq, PartialEq)]
 pub struct Provenance {
@@ -163,8 +187,33 @@ pub(crate) fn library(text: &str) -> Result<stamp::Stamped, Issue> {
     stamp::checked(text).map_err(Issue::Stamp)
 }
 
-pub(crate) fn description(text: &str) -> Result<Description, Issue> {
+/// `None` unless the text settles which ID it declares. A syntax fault above the first
+/// table could hide or repeat the ID, so absence cannot be concluded from what remains.
+fn header(parsed: &Parsed<'_>) -> Option<Header> {
+    let tree = parsed.tree();
+    let table = parsed
+        .document()
+        .nodes()
+        .find(|(_, node)| node.kind == Node::Header)
+        .map_or(u32::MAX, |(_, node)| node.span.from);
+    if tree.faults().iter().any(|fault| fault.span.from < table) {
+        return None;
+    }
+    let string = |key| tree.get(tree.root(), key).map(|at| tree.string(at));
+    let id = match string("id") {
+        Some(value) => Some(value?.into_owned()),
+        None => None,
+    };
+    Some(Header {
+        id: id.filter(|id| crate::declared_id(id).is_some()),
+        name: string("name").flatten().map(|name| name.into_owned()),
+    })
+}
+
+/// The header is reported separately since it can outlive a refused description.
+pub(crate) fn description(text: &str, top: &mut Option<Header>) -> Result<Description, Issue> {
     let parsed = Parsed::read(text);
+    *top = header(&parsed);
     let versions = stave_schema::FORMATS;
     let tree = parsed.tree();
     let standing = stave_doc::stated_version_in(&versions, tree, "format");

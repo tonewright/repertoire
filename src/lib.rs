@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2027 stringwright
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Inspect installed libraries without claiming, repairing or migrating their files.
 //!
 //! The default feature exposes a read-only source and immutable snapshots. Hosts that
@@ -23,7 +26,7 @@ pub use inspection::{
 mod documents;
 #[cfg(feature = "inspection")]
 pub use documents::{
-    Description, Document, ExportInfo, Issue, ProfileInfo, Provenance, Revision, StateInfo,
+    Description, Document, ExportInfo, Header, Issue, ProfileInfo, Provenance, Revision, StateInfo,
 };
 
 #[cfg(feature = "inspection")]

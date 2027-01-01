@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2027 stringwright
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! List a library and the reason any description is unavailable.
 
 use repertoire::{Directory, Selection};
@@ -14,9 +17,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     for entry in snapshot.entries() {
         let folder = entry.folder().display();
+        let name = entry
+            .header()
+            .and_then(|header| header.name())
+            .unwrap_or("(unnamed)");
         match entry.description().value() {
-            Ok(description) => println!("{folder}\t{}", description.name().unwrap_or("(unnamed)")),
-            Err(issue) => println!("{folder}\t{issue:?}"),
+            Ok(_) => println!("{folder}\t{name}"),
+            Err(issue) => println!("{folder}\t{name}\t{issue:?}"),
         }
     }
     Ok(())

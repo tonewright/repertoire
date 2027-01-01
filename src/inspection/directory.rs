@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2027 stringwright
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! The standard filesystem adapter. Host-specific traversal can implement Source directly.
 
 use super::{Child, Source};

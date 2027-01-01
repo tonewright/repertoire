@@ -1,5 +1,7 @@
 # Design decisions
 
+**Status:** built, 2027-01-01. What Repertoire reads for itself, what it leaves to others and why.
+
 ## 1. Read each file independently
 
 A producer can change how it derives an export without changing a description.
@@ -72,3 +74,18 @@ higher-priority failure. The caller joins every worker before returning.
 Membership and gap checks use the same sorted inventories in either mode.
 Reading selected documents in path order keeps input budgets deterministic
 and avoids multiplying the memory cost of parsing large files.
+
+## 7. Identify a mod apart from validating it
+
+A lookup needs to know which mod each folder holds. It does not need the rest of the
+description. Requiring a valid description made one typo in a large library leave every
+lookup without an answer.
+
+The ID and name are read from the keys above the first table, without the format gate.
+Overtone names a mod the same way before reading the rest. An ID found there counts.
+An ID not found there proves nothing unless the whole description is readable, since a
+later format may move it and a mistake may hide it. Such an entry leaves the lookup
+indeterminate, because a guess could give a false `Missing` or `Unique`.
+
+Accepting a whole description despite unknown keys was the alternative. It would pass
+unchecked data to callers that rely on the format gate.

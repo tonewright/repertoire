@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2027 stringwright
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Library stamp decoding and comparison for callers that already have a policy.
 //!
 //! A missing file and a failed read are different. The caller decides how to handle
