@@ -1,0 +1,36 @@
+[package]
+name = "repertoire"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95"
+description = "Inspect installed mod libraries without changing them."
+license = "GPL-3.0-or-later"
+repository = "https://github.com/tonewright/repertoire"
+readme = "README.md"
+publish = false
+include = ["src/**", "examples/**", "tests/**", "cases/**", "docs/**", "README.md", "API.md", "CONTRIBUTING.md", "DECISIONS.md", "SECURITY.md", "RELEASING.md", "rust-toolchain.toml", "LICENSE", "tools/check.py"]
+
+[features]
+default = ["inspection"]
+stamp = ["dep:file-version", "dep:stave-doc"]
+inspection = ["stamp", "dep:blake3-digest", "dep:stave-intent", "dep:stave-records", "dep:stave-schema"]
+
+[dependencies]
+file-version = { optional = true, git = "https://github.com/tonewright/stave", rev = "d2b35734e231f5eb716f0df181ef55efb8f17d69" }
+stave-doc = { optional = true, git = "https://github.com/tonewright/stave", rev = "d2b35734e231f5eb716f0df181ef55efb8f17d69" }
+blake3-digest = { git = "https://github.com/tonewright/stave", rev = "d2b35734e231f5eb716f0df181ef55efb8f17d69", optional = true }
+stave-intent = { git = "https://github.com/tonewright/stave", rev = "d2b35734e231f5eb716f0df181ef55efb8f17d69", optional = true }
+stave-records = { git = "https://github.com/tonewright/stave", rev = "d2b35734e231f5eb716f0df181ef55efb8f17d69", optional = true }
+stave-schema = { git = "https://github.com/tonewright/stave", rev = "d2b35734e231f5eb716f0df181ef55efb8f17d69", optional = true }
+
+[[example]]
+name = "inspect"
+required-features = ["inspection"]
+
+[lints.rust]
+unsafe_code = "forbid"
+missing_docs = "deny"
+
+[lints.rustdoc]
+broken_intra_doc_links = "deny"
+private_intra_doc_links = "deny"

@@ -1,0 +1,7 @@
+folder	format	export	derive	result
+Current	98	36	516	readable
+Current/Variant	98	-	-	readable
+Old	97	35	496	behind
+Future	99	37	-	newer
+Mixed	98	37	-	readable
+Broken	98	36	-	syntax
