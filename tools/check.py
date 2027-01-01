@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2027 stringwright
+# SPDX-License-Identifier: GPL-3.0-or-later
+
 """Check the package as an external consumer, then stage a verified release on request."""
 
 import argparse
@@ -59,7 +62,8 @@ def verify_manifest(release):
 
 
 def check_guides(package, consumer):
-    for guide in (package / "README.md", package / "API.md", *package.glob("docs/*.md")):
+    for guide in (package / "README.md", package / "API.md", package / "CHANGELOG.md", package / "SECURITY.md",
+                  package / "RELEASING.md", *package.glob("docs/*.md")):
         text = guide.read_text(encoding="utf-8")
         for link in re.findall(r'(?:\]\(|href=")([^)"]+)', text):
             if link.startswith(("https://", "#")):
@@ -110,7 +114,9 @@ def check_consumer(archive, name):
         run("cargo", "test", *CARGO, "--no-default-features", "--features", "stamp", cwd=package)
         library = root / "library"
         (library / "Light").mkdir(parents=True)
-        (library / "Light/overtone.mod.toml").write_text("format = 98\nname = 'Light'\n", encoding="utf-8")
+        (library / "Rain").mkdir()
+        (library / "Light/overtone.mod.toml").write_text("format = 98\nname = 'Light Jacket'\n", encoding="utf-8")
+        (library / "Rain/overtone.mod.toml").write_text("format = 99\nname = 'Changing Weather'\n", encoding="utf-8")
         if hasattr(os, "mkfifo"):
             (library / "Dangling").symlink_to(root / "Absent")
             (library / "Light/.overtone").mkdir()
@@ -118,15 +124,21 @@ def check_consumer(archive, name):
             (library / "Other").symlink_to(library / "Light", target_is_directory=True)
         result = subprocess.run(["cargo", "run", *CARGO, "--example", "inspect", "--", library],
                                 cwd=package, capture_output=True, text=True, timeout=180, check=True)
-        require(result.stdout == "Light\tLight\n", "Unexpected disk inventory")
+        guide = (package / "README.md").read_text(encoding="utf-8")
+        shown = re.search(r"```text\n(.*?)```", guide, re.S).group(1)
+        require(result.stdout.replace("\t", "  ") == shown, "The README shows another listing")
         consumer = root / "consumer"
         (consumer / "src/bin").mkdir(parents=True)
-        guide = (package / "README.md").read_text(encoding="utf-8")
         example = re.search(r"```toml\n(.*?)\n```", guide, re.S).group(1)
-        require(tomllib.loads(example)["dependencies"]["repertoire"]["path"] == "../repertoire",
-                "Update the consumer layout to match the installation example")
+        version = name.removeprefix("repertoire-")
+        require(tomllib.loads(example)["dependencies"] == {"repertoire": {
+            "git": "https://github.com/tonewright/repertoire", "tag": f"v{version}"}},
+                "The README installs another version")
+        require(f"\n## {version}\n" in (package / "CHANGELOG.md").read_text(encoding="utf-8"),
+                "The changelog has no entry for this version")
         manifest = '[package]\nname = "reader"\nversion = "0.0.0"\nedition = "2024"\n'
-        (consumer / "Cargo.toml").write_text(manifest + example.replace("../repertoire", "../" + name), encoding="utf-8")
+        (consumer / "Cargo.toml").write_text(
+            f'{manifest}[dependencies]\nrepertoire = {{ path = "../{name}" }}\n', encoding="utf-8")
         check_guides(package, consumer)
         run("cargo", "generate-lockfile", "--offline", cwd=consumer)
         for example in sorted((consumer / "src/bin").glob("*.rs")):
