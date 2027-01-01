@@ -115,8 +115,8 @@ def check_consumer(archive, name):
         library = root / "library"
         (library / "Light").mkdir(parents=True)
         (library / "Rain").mkdir()
-        (library / "Light/overtone.mod.toml").write_text("format = 98\nname = 'Light Jacket'\n", encoding="utf-8")
-        (library / "Rain/overtone.mod.toml").write_text("format = 99\nname = 'Changing Weather'\n", encoding="utf-8")
+        (library / "Light/overtone.mod.toml").write_text("format = 99\nname = 'Light Jacket'\n", encoding="utf-8")
+        (library / "Rain/overtone.mod.toml").write_text("format = 100\nname = 'Changing Weather'\n", encoding="utf-8")
         if hasattr(os, "mkfifo"):
             (library / "Dangling").symlink_to(root / "Absent")
             (library / "Light/.overtone").mkdir()

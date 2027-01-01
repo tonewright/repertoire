@@ -67,7 +67,7 @@ With one mod your tool can read and one written for a later format, it prints:
 
 ```text
 Light  Light Jacket
-Rain  Changing Weather  Version { standing: Newer(99), span: Some(Span { from: 9, to: 11 }) }
+Rain  Changing Weather  Version { standing: Newer(100), span: Some(Span { from: 9, to: 12 }) }
 ```
 
 To try it on a library of yours, run the [example](examples/inspect.rs) from a checkout.
@@ -96,7 +96,7 @@ can be read. The [API guide](API.md#find-a-mod-by-id) says what leads to `Indete
 
 | File | Version |
 | :--- | :--- |
-| `overtone.mod.toml` | `format = 98` |
+| `overtone.mod.toml` | `format = 99` |
 | `.overtone/export.toml` | `export = 36` |
 | `.overtone/import.toml` | `version = 1` to `24` |
 | `.overtone/state.toml` | `version = 1`, or none stated |

@@ -21,12 +21,12 @@ inspection = ["stamp", "dep:blake3-digest", "dep:stave-intent", "dep:stave-recor
 
 [dependencies]
 repertoire-layout = { path = "crates/layout" }
-file-version = { optional = true, git = "https://github.com/tonewright/stave", rev = "76ba9fef3ea28d86bfdc785aac3c6ca60c0bcb8d" }
-stave-doc = { optional = true, git = "https://github.com/tonewright/stave", rev = "76ba9fef3ea28d86bfdc785aac3c6ca60c0bcb8d" }
-blake3-digest = { git = "https://github.com/tonewright/stave", rev = "76ba9fef3ea28d86bfdc785aac3c6ca60c0bcb8d", optional = true }
-stave-intent = { git = "https://github.com/tonewright/stave", rev = "76ba9fef3ea28d86bfdc785aac3c6ca60c0bcb8d", optional = true }
-stave-records = { git = "https://github.com/tonewright/stave", rev = "76ba9fef3ea28d86bfdc785aac3c6ca60c0bcb8d", optional = true }
-stave-schema = { git = "https://github.com/tonewright/stave", rev = "76ba9fef3ea28d86bfdc785aac3c6ca60c0bcb8d", optional = true }
+file-version = { optional = true, git = "https://github.com/tonewright/stave", rev = "f4b9653c63ebc6f77f4074aa82e083e2a8b63beb" }
+stave-doc = { optional = true, git = "https://github.com/tonewright/stave", rev = "f4b9653c63ebc6f77f4074aa82e083e2a8b63beb" }
+blake3-digest = { git = "https://github.com/tonewright/stave", rev = "f4b9653c63ebc6f77f4074aa82e083e2a8b63beb", optional = true }
+stave-intent = { git = "https://github.com/tonewright/stave", rev = "f4b9653c63ebc6f77f4074aa82e083e2a8b63beb", optional = true }
+stave-records = { git = "https://github.com/tonewright/stave", rev = "f4b9653c63ebc6f77f4074aa82e083e2a8b63beb", optional = true }
+stave-schema = { git = "https://github.com/tonewright/stave", rev = "f4b9653c63ebc6f77f4074aa82e083e2a8b63beb", optional = true }
 
 [[example]]
 name = "inspect"
