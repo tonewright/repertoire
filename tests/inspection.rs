@@ -15,6 +15,8 @@ struct Library {
     change: Option<PathBuf>,
     lists: Cell<usize>,
     added: bool,
+    denied: Option<PathBuf>,
+    recovers: bool,
 }
 
 impl Library {
@@ -25,6 +27,9 @@ impl Library {
 
 impl Source for Library {
     fn list(&self, at: &Path) -> io::Result<Vec<Child>> {
+        if self.denied.as_deref() == Some(at) && !(self.recovers && self.lists.get() > 1) {
+            return Err(io::ErrorKind::PermissionDenied.into());
+        }
         let mut dirs = BTreeSet::new();
         let mut children = Vec::new();
         for path in self.files.keys() {
@@ -111,7 +116,7 @@ fn inspect_each_document_under_a_newer_producer() {
         source.file("Current/.overtone/state.toml", "version = 1\n");
         let view = inspect(&source).unwrap();
         assert_eq!(view.stamp().value().unwrap()[0].1, Some(revision));
-        assert_eq!(view.profile().value(), Ok(&2));
+        assert_eq!(view.profile().value().unwrap().version(), 2);
         assert_eq!(view.entries().len(), cases.len());
         assert!(
             view.entries()
@@ -127,14 +132,20 @@ fn inspect_each_document_under_a_newer_producer() {
             let description = entry.description();
             match row[4] {
                 "readable" => assert_eq!(description.value().unwrap().name(), Some("Light")),
-                "newer" => assert_eq!(
+                "newer" => assert!(matches!(
                     description.value(),
-                    Err(&Issue::Version(Standing::Newer(99)))
-                ),
-                "behind" => assert_eq!(
+                    Err(Issue::Version {
+                        standing: Standing::Newer(99),
+                        span: Some(_)
+                    })
+                )),
+                "behind" => assert!(matches!(
                     description.value(),
-                    Err(&Issue::Version(Standing::Behind(97)))
-                ),
+                    Err(Issue::Version {
+                        standing: Standing::Behind(97),
+                        span: Some(_)
+                    })
+                )),
                 "syntax" => assert!(matches!(description.value(), Err(Issue::Syntax(_)))),
                 _ => panic!("unknown case"),
             }
@@ -142,15 +153,21 @@ fn inspect_each_document_under_a_newer_producer() {
                 assert!(description.source().is_err());
             }
             match row[2] {
-                "37" => assert_eq!(
+                "37" => assert!(matches!(
                     entry.export().value(),
-                    Err(&Issue::Version(Standing::Newer(37)))
-                ),
-                "35" => assert_eq!(
+                    Err(Issue::Version {
+                        standing: Standing::Newer(37),
+                        span: Some(_)
+                    })
+                )),
+                "35" => assert!(matches!(
                     entry.export().value(),
-                    Err(&Issue::Version(Standing::Behind(35)))
-                ),
-                "36" => assert_eq!(entry.export().value(), Ok(&36)),
+                    Err(Issue::Version {
+                        standing: Standing::Behind(35),
+                        span: Some(_)
+                    })
+                )),
+                "36" => assert_eq!(entry.export().value().unwrap().version(), 36),
                 "-" => assert_eq!(entry.export().revision(), Revision::Missing),
                 _ => panic!("unknown export"),
             }
@@ -160,7 +177,7 @@ fn inspect_each_document_under_a_newer_producer() {
                 assert_eq!(entry.import().value().unwrap().derive().to_string(), row[3]);
             }
             if row[0] == "Current" {
-                assert_eq!(entry.state().value(), Ok(&1));
+                assert_eq!(entry.state().value().unwrap().version(), 1);
             }
         }
         assert_eq!(source.lists.get(), 2);
@@ -205,7 +222,7 @@ fn identities_are_never_minted_or_silently_disambiguated() {
         source.file(".overtone/library.toml", &format!("derive = {value}"));
         assert!(matches!(
             inspect(&source).unwrap().stamp().value(),
-            Err(Issue::Declaration(_))
+            Err(Issue::Stamp(_))
         ));
     }
     let view = inspect(&source).unwrap();
@@ -216,7 +233,7 @@ fn identities_are_never_minted_or_silently_disambiguated() {
 
     assert_eq!(
         view.entries()[0].import().value(),
-        Err(&Issue::InvalidRecord)
+        Err(&Issue::MissingField("derive"))
     );
     assert!(matches!(
         view.entries()[3].description().value(),
@@ -285,4 +302,137 @@ fn discovery_ignores_metadata_and_backups_and_keeps_real_nested_mods() {
     );
     source.file("../overtone.mod.toml", "format = 98");
     assert!(matches!(inspect(&source), Err(Failure::Discovery(_))));
+}
+
+#[test]
+fn the_operation_owns_its_read_set_and_budget() {
+    use repertoire::{Limits, Resolution, Selection};
+    let mut source = Library::default();
+    source.file("A/overtone.mod.toml", "format = 98\nid = 'x'");
+    source.file("B/C/overtone.mod.toml", "format = 98\nid = 'y'");
+    source.file("B/C/.overtone/export.toml", &"X".repeat(300));
+    source.change = Some("B/C/.overtone/export.toml".into());
+    let folders = Selection::inventory().inspect(&source).unwrap();
+    assert_eq!(folders.entries().len(), 2);
+    assert!(source.reads.borrow().is_empty());
+    assert_eq!(
+        folders.entries()[0].description().value(),
+        Err(&Issue::NotSelected)
+    );
+    assert_eq!(folders.stamp().revision(), Revision::Unobserved);
+    assert!(matches!(folders.resolve("x"), Resolution::Indeterminate));
+    let limits = Limits {
+        per_file: 400,
+        total: 250,
+    };
+    let names = Selection::descriptions()
+        .with_limits(limits)
+        .inspect(&source)
+        .unwrap();
+    assert!(matches!(names.resolve("x"), Resolution::Unique(_)));
+    assert!(matches!(names.resolve("absent"), Resolution::Missing));
+    assert_eq!(source.reads.borrow().len(), 4);
+    assert!(
+        source
+            .reads
+            .borrow()
+            .iter()
+            .all(|p| p.ends_with("overtone.mod.toml"))
+    );
+    source.reads.borrow_mut().clear();
+    let target = Selection::descriptions()
+        .with_state()
+        .at(&source, "A")
+        .unwrap();
+    assert_eq!(source.reads.borrow().len(), 4);
+    assert!(source.reads.borrow().iter().all(|p| p.starts_with("A")));
+    assert_eq!(target.entries()[0].state().value(), Err(&Issue::Missing));
+    assert!(matches!(target.resolve("x"), Resolution::Indeterminate));
+    for path in ["", "../A", ".overtone", "B", "missing"] {
+        assert!(Selection::inventory().at(&source, path).is_err());
+    }
+    assert!(matches!(
+        Selection::inventory()
+            .with_export()
+            .with_limits(limits)
+            .inspect(&source),
+        Err(Failure::Budget)
+    ));
+    source.reads.borrow_mut().clear();
+    assert!(matches!(
+        Selection::inventory().with_export().at(&source, "B/C"),
+        Err(Failure::Stale)
+    ));
+}
+
+#[test]
+fn identity_preserves_spelling_and_accounts_for_gaps_and_unreadable_entries() {
+    use repertoire::{Resolution, Selection};
+    let mut source = Library::default();
+    for (name, id) in [("A", ""), ("B", "  "), ("C", " x ")] {
+        source.file(
+            &format!("{name}/overtone.mod.toml"),
+            &format!("format = 98\nid = '{id}'"),
+        );
+    }
+    let browse = Selection::descriptions().allow_gaps();
+    let view = browse.inspect(&source).unwrap();
+    assert!(
+        view.entries()[..2]
+            .iter()
+            .all(|e| e.description().value().unwrap().id().is_none())
+    );
+    assert_eq!(view.matching("  ").count(), 0);
+    assert!(matches!(view.resolve(" x "), Resolution::Unique(_)));
+    assert!(matches!(view.resolve("x"), Resolution::Missing));
+    source.denied = Some("B".into());
+    assert!(inspect(&source).is_err());
+    let view = browse.inspect(&source).unwrap();
+    assert_eq!(view.gaps()[0].folder(), Path::new("B"));
+    assert_eq!(view.gaps()[0].reason(), io::ErrorKind::PermissionDenied);
+    assert!(matches!(view.resolve(" x "), Resolution::Indeterminate));
+    assert!(browse.at(&source, "C").is_ok());
+    source.denied = None;
+    source.file("D/overtone.mod.toml", "format = 99");
+    assert!(matches!(
+        browse.inspect(&source).unwrap().resolve(" x "),
+        Resolution::Indeterminate
+    ));
+    source.file("E/overtone.mod.toml", "format = 98\nid = ' x '");
+    assert!(
+        matches!(browse.inspect(&source).unwrap().resolve(" x "),Resolution::Ambiguous(entries) if entries.len()==2)
+    );
+}
+
+#[test]
+fn record_diagnostics_reference_the_original_bytes() {
+    let mut source = Library::default();
+    source.file("A/overtone.mod.toml", "format = 98");
+    let bad = "version = 24\nderive = 'wrong'";
+    source.file("A/.overtone/import.toml", bad);
+    let version = "version = 700";
+    source.file("overtone.profile.toml", version);
+    let snapshot = inspect(&source).unwrap();
+    assert!(
+        matches!(snapshot.entries()[0].import().value(),Err(Issue::Declaration(at)) if at.of(bad)=="'wrong'")
+    );
+    assert!(
+        matches!(snapshot.profile().value(),Err(Issue::Version{span:Some(at),..}) if at.of(version)=="700")
+    );
+}
+
+#[test]
+fn a_recovered_gap_invalidates_the_view_even_without_a_new_mod() {
+    let mut source = Library {
+        denied: Some("Other".into()),
+        recovers: true,
+        ..Library::default()
+    };
+    source.file("Other/readme.txt", "");
+    assert!(matches!(
+        repertoire::Selection::inventory()
+            .allow_gaps()
+            .inspect(&source),
+        Err(Failure::Stale)
+    ));
 }

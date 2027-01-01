@@ -34,3 +34,25 @@ fn legacy_policy_preserves_duplicates_unknowns_and_malformed_numbers() {
     }
     assert!(newer_than(&decode(b"derive = 4"), &local, Unknown::Holds).is_none());
 }
+
+#[test]
+fn an_existing_stamp_requires_a_complete_flat_document() {
+    use repertoire::stamp::checked;
+    for text in [
+        "",
+        "# empty",
+        "badly broken",
+        "[stamp]\nderive = 517",
+        "derive = 515\n[table]\nfuture = 1",
+        "derive = 3\nderive = 8",
+        "derive = 0x20",
+        "derive = 1_000",
+        "derive = 'new'",
+        "derive = -1",
+        "derive = 4294967296",
+    ] {
+        assert!(checked(text).is_err(), "{text}");
+    }
+    let text = "# library\nderive = 517\nfuture = 5";
+    assert_eq!(checked(text).unwrap(), decode(text.as_bytes()));
+}

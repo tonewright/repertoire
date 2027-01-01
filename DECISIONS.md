@@ -6,5 +6,6 @@
 | [Keep observations immutable](docs/DESIGN.md#2-keep-observations-immutable) | [Concurrent changes and identity](tests/inspection.rs) |
 | [Preserve historical comparisons](docs/DESIGN.md#3-preserve-historical-comparisons) | [Stamp tests](tests/stamp.rs) |
 | [Separate discovery from storage](docs/DESIGN.md#4-separate-discovery-from-storage) | [Directory adapter](src/inspection/directory.rs) |
+| [Select inputs before discovery](docs/DESIGN.md#5-select-inputs-before-discovery) | [Read sets and coverage](tests/inspection.rs) |
 
 See the [API guide](API.md) and [inspection rules](docs/INSPECTION.md) for caller responsibilities.

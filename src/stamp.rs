@@ -8,6 +8,64 @@ use stave_doc::{Document, Value};
 /// Preamble entries in source order. A value of `None` records an unreadable number.
 pub type Stamped = Vec<(String, Option<u32>)>;
 
+/// Why an existing stamp cannot be used for a claim.
+#[derive(Clone, Debug, Eq, PartialEq)]
+#[non_exhaustive]
+pub enum Invalid {
+    /// A stamp must contain at least one declaration.
+    Empty,
+    /// Broken syntax, including repeated keys.
+    Syntax(stave_doc::Span),
+    /// A scalar outside the historical unsigned decimal representation.
+    Number(stave_doc::Span),
+    /// A section or structure outside the flat stamp dialect.
+    Structure(stave_doc::Span),
+}
+
+impl std::fmt::Display for Invalid {
+    fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let (why, span) = match self {
+            Self::Empty => return out.write_str("empty library stamp"),
+            Self::Syntax(s) => ("invalid stamp syntax", s),
+            Self::Number(s) => ("invalid stamp number", s),
+            Self::Structure(s) => ("unsupported stamp structure", s),
+        };
+        write!(out, "{why} at byte {}", span.from)
+    }
+}
+
+impl std::error::Error for Invalid {}
+
+/// Check an existing UTF-8 stamp before applying a caller's number policy.
+/// A missing file is a separate storage outcome. Unknown scalar keys are preserved.
+pub fn checked(text: &str) -> Result<Stamped, Invalid> {
+    let parsed = stave_doc::Parsed::read(text);
+    let tree = parsed.tree();
+    if let Some(fault) = tree.faults().first() {
+        return Err(Invalid::Syntax(fault.span));
+    }
+    let entries = numbers(parsed.document());
+    let mut legacy = entries.iter();
+    for (name, id) in tree.entries(tree.root()) {
+        let Some((key, value)) = legacy.next() else {
+            return Err(Invalid::Structure(tree.span(id)));
+        };
+        if key != name || tree.is_table(id) {
+            return Err(Invalid::Structure(tree.span(id)));
+        }
+        if value.is_none() || tree.integer(id) != value.map(i64::from) {
+            return Err(Invalid::Number(tree.span(id)));
+        }
+    }
+    if legacy.next().is_some() {
+        return Err(Invalid::Structure(tree.span(tree.root())));
+    }
+    if entries.is_empty() {
+        return Err(Invalid::Empty);
+    }
+    Ok(entries)
+}
+
 /// Decode the historical stamp dialect, retaining duplicates and unknown keys.
 /// Invalid UTF-8 is replaced, just as in the original stamp reader.
 /// This compatibility projection does not establish that the document is valid.
@@ -16,7 +74,7 @@ pub fn decode(bytes: &[u8]) -> Stamped {
     numbers(&Document::parse(&source))
 }
 
-pub(crate) fn numbers(doc: &Document<'_>) -> Stamped {
+fn numbers(doc: &Document<'_>) -> Stamped {
     doc.preamble()
         .map(|(_, entry)| (entry.key.to_string(), Value::of(entry.value).as_u32()))
         .collect()

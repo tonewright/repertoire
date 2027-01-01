@@ -4,7 +4,7 @@ resolver = "3"
 
 [package]
 name = "repertoire"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 rust-version = "1.95"
 description = "Inspect installed mod libraries without changing them."
@@ -21,12 +21,12 @@ inspection = ["stamp", "dep:blake3-digest", "dep:stave-intent", "dep:stave-recor
 
 [dependencies]
 repertoire-layout = { path = "crates/layout" }
-file-version = { optional = true, git = "https://github.com/tonewright/stave", rev = "d2b35734e231f5eb716f0df181ef55efb8f17d69" }
-stave-doc = { optional = true, git = "https://github.com/tonewright/stave", rev = "d2b35734e231f5eb716f0df181ef55efb8f17d69" }
-blake3-digest = { git = "https://github.com/tonewright/stave", rev = "d2b35734e231f5eb716f0df181ef55efb8f17d69", optional = true }
-stave-intent = { git = "https://github.com/tonewright/stave", rev = "d2b35734e231f5eb716f0df181ef55efb8f17d69", optional = true }
-stave-records = { git = "https://github.com/tonewright/stave", rev = "d2b35734e231f5eb716f0df181ef55efb8f17d69", optional = true }
-stave-schema = { git = "https://github.com/tonewright/stave", rev = "d2b35734e231f5eb716f0df181ef55efb8f17d69", optional = true }
+file-version = { optional = true, git = "https://github.com/tonewright/stave", rev = "76ba9fef3ea28d86bfdc785aac3c6ca60c0bcb8d" }
+stave-doc = { optional = true, git = "https://github.com/tonewright/stave", rev = "76ba9fef3ea28d86bfdc785aac3c6ca60c0bcb8d" }
+blake3-digest = { git = "https://github.com/tonewright/stave", rev = "76ba9fef3ea28d86bfdc785aac3c6ca60c0bcb8d", optional = true }
+stave-intent = { git = "https://github.com/tonewright/stave", rev = "76ba9fef3ea28d86bfdc785aac3c6ca60c0bcb8d", optional = true }
+stave-records = { git = "https://github.com/tonewright/stave", rev = "76ba9fef3ea28d86bfdc785aac3c6ca60c0bcb8d", optional = true }
+stave-schema = { git = "https://github.com/tonewright/stave", rev = "76ba9fef3ea28d86bfdc785aac3c6ca60c0bcb8d", optional = true }
 
 [[example]]
 name = "inspect"

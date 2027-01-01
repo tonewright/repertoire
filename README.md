@@ -46,11 +46,14 @@ and keep your lockfile under version control.
 ## Inspect a library
 
 ```rust
-use repertoire::{Directory, inspect};
+use repertoire::{Directory, Selection};
 
 let root = std::env::args_os().nth(1).expect("supply a library directory");
 let library = Directory::open(root).unwrap();
-let view = inspect(&library).unwrap();
+let view = Selection::descriptions().allow_gaps().inspect(&library).unwrap();
+for gap in view.gaps() {
+    eprintln!("{}: {:?}", gap.folder().display(), gap.reason());
+}
 for entry in view.entries() {
     println!("{}  {:?}", entry.folder().display(), entry.description().value());
 }

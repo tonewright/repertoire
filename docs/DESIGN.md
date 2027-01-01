@@ -49,3 +49,11 @@ The inspection engine consumes two operations. The filesystem adapter implements
 them using regular files and directory listings. There is no operation for locks,
 repairs, writes, configuration or machine discovery. The application owns the
 choice of root and its trust boundary.
+
+## 5. Select inputs before discovery
+
+A browser can show a description even when unrelated exports exceed its
+budget. Declare the input set up front and verify precisely that set. Keep
+unobserved, missing and unreadable inputs distinct. A scoped view cannot
+prove global uniqueness. A later request for detail creates a new observation
+and cannot retroactively extend an earlier one.

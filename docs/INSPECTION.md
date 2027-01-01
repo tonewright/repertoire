@@ -34,15 +34,18 @@ stamp cannot supply missing provenance.
 
 ## Consistency and cost
 
-Each pass lists the inventory and observes the two library documents plus four
-paths per entry. The first pass collects projections. The verification pass
+Full inspection checks two library documents and four paths per entry.
+A selection checks only requested paths in both passes. Folder inventory opens
+zero documents. A direct folder query lists just its ancestry and the folder.
+Partial discovery records stable failed subtrees by path and error kind. A
+changed gap invalidates the view even when no mod appears. The first pass collects projections. The verification pass
 compares file observations and checks membership again. A changed digest, a
 transition to or from missing, a changed access error or changed membership
 invalidates the view. No automatic retry occurs. A change that is undone between
 observations or that happens after a path's last check can go undetected.
 
 By default, the limit is 16 MiB per file and 256 MiB across complete inputs in
-the first pass, including malformed files. One extra byte detects oversize files.
+the first pass, including malformed selected files. One extra byte detects oversize files.
 An oversized document reports an access issue with `FileTooLarge`. The aggregate
 limit fails the whole call. Use `inspect_with_limits` to set both bounds. Inventory,
 parser allocations and projection storage are additional. A digest covers the

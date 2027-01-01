@@ -33,7 +33,7 @@ dependencies = [
 [[package]]
 name = "blake3-digest"
 version = "0.5.0"
-source = "git+https://github.com/tonewright/stave?rev=d2b35734e231f5eb716f0df181ef55efb8f17d69#d2b35734e231f5eb716f0df181ef55efb8f17d69"
+source = "git+https://github.com/tonewright/stave?rev=76ba9fef3ea28d86bfdc785aac3c6ca60c0bcb8d#76ba9fef3ea28d86bfdc785aac3c6ca60c0bcb8d"
 dependencies = [
  "blake3",
 ]
@@ -66,7 +66,7 @@ dependencies = [
 [[package]]
 name = "contained"
 version = "0.5.0"
-source = "git+https://github.com/tonewright/stave?rev=d2b35734e231f5eb716f0df181ef55efb8f17d69#d2b35734e231f5eb716f0df181ef55efb8f17d69"
+source = "git+https://github.com/tonewright/stave?rev=76ba9fef3ea28d86bfdc785aac3c6ca60c0bcb8d#76ba9fef3ea28d86bfdc785aac3c6ca60c0bcb8d"
 dependencies = [
  "unicode-normalization",
 ]
@@ -83,7 +83,7 @@ dependencies = [
 [[package]]
 name = "file-version"
 version = "0.5.0"
-source = "git+https://github.com/tonewright/stave?rev=d2b35734e231f5eb716f0df181ef55efb8f17d69#d2b35734e231f5eb716f0df181ef55efb8f17d69"
+source = "git+https://github.com/tonewright/stave?rev=76ba9fef3ea28d86bfdc785aac3c6ca60c0bcb8d#76ba9fef3ea28d86bfdc785aac3c6ca60c0bcb8d"
 
 [[package]]
 name = "find-msvc-tools"
@@ -163,7 +163,7 @@ checksum = "d902046e6a28a1e4c3cab97258a0ce11e994903f01c2d97a9447a0b3df85f4f6"
 
 [[package]]
 name = "repertoire"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "blake3-digest",
  "file-version",
@@ -176,7 +176,7 @@ dependencies = [
 
 [[package]]
 name = "repertoire-layout"
-version = "0.1.0"
+version = "0.2.0"
 
 [[package]]
 name = "rustversion"
@@ -241,7 +241,7 @@ checksum = "a45c9b37f353e2af7d6d19bee9af91fb0c46dec0cdf92fa014e882ee916cb56b"
 [[package]]
 name = "stave-condition"
 version = "0.5.0"
-source = "git+https://github.com/tonewright/stave?rev=d2b35734e231f5eb716f0df181ef55efb8f17d69#d2b35734e231f5eb716f0df181ef55efb8f17d69"
+source = "git+https://github.com/tonewright/stave?rev=76ba9fef3ea28d86bfdc785aac3c6ca60c0bcb8d#76ba9fef3ea28d86bfdc785aac3c6ca60c0bcb8d"
 dependencies = [
  "fx-hash",
  "stave-table",
@@ -251,7 +251,7 @@ dependencies = [
 [[package]]
 name = "stave-doc"
 version = "0.5.0"
-source = "git+https://github.com/tonewright/stave?rev=d2b35734e231f5eb716f0df181ef55efb8f17d69#d2b35734e231f5eb716f0df181ef55efb8f17d69"
+source = "git+https://github.com/tonewright/stave?rev=76ba9fef3ea28d86bfdc785aac3c6ca60c0bcb8d#76ba9fef3ea28d86bfdc785aac3c6ca60c0bcb8d"
 dependencies = [
  "file-version",
  "fx-hash",
@@ -260,7 +260,7 @@ dependencies = [
 [[package]]
 name = "stave-intent"
 version = "0.5.0"
-source = "git+https://github.com/tonewright/stave?rev=d2b35734e231f5eb716f0df181ef55efb8f17d69#d2b35734e231f5eb716f0df181ef55efb8f17d69"
+source = "git+https://github.com/tonewright/stave?rev=76ba9fef3ea28d86bfdc785aac3c6ca60c0bcb8d#76ba9fef3ea28d86bfdc785aac3c6ca60c0bcb8d"
 dependencies = [
  "fx-hash",
  "stave-condition",
@@ -272,7 +272,7 @@ dependencies = [
 [[package]]
 name = "stave-records"
 version = "0.5.0"
-source = "git+https://github.com/tonewright/stave?rev=d2b35734e231f5eb716f0df181ef55efb8f17d69#d2b35734e231f5eb716f0df181ef55efb8f17d69"
+source = "git+https://github.com/tonewright/stave?rev=76ba9fef3ea28d86bfdc785aac3c6ca60c0bcb8d#76ba9fef3ea28d86bfdc785aac3c6ca60c0bcb8d"
 dependencies = [
  "contained",
  "file-version",
@@ -282,8 +282,9 @@ dependencies = [
 [[package]]
 name = "stave-schema"
 version = "0.5.0"
-source = "git+https://github.com/tonewright/stave?rev=d2b35734e231f5eb716f0df181ef55efb8f17d69#d2b35734e231f5eb716f0df181ef55efb8f17d69"
+source = "git+https://github.com/tonewright/stave?rev=76ba9fef3ea28d86bfdc785aac3c6ca60c0bcb8d#76ba9fef3ea28d86bfdc785aac3c6ca60c0bcb8d"
 dependencies = [
+ "file-version",
  "regex",
  "serde_json",
  "stave-doc",
@@ -293,7 +294,7 @@ dependencies = [
 [[package]]
 name = "stave-table"
 version = "0.5.0"
-source = "git+https://github.com/tonewright/stave?rev=d2b35734e231f5eb716f0df181ef55efb8f17d69#d2b35734e231f5eb716f0df181ef55efb8f17d69"
+source = "git+https://github.com/tonewright/stave?rev=76ba9fef3ea28d86bfdc785aac3c6ca60c0bcb8d#76ba9fef3ea28d86bfdc785aac3c6ca60c0bcb8d"
 dependencies = [
  "blake3-digest",
  "file-version",

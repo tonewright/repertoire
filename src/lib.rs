@@ -4,6 +4,11 @@
 //! only compare existing stamps can select the `stamp` feature alone.
 
 pub use repertoire_layout as layout;
+
+/// Interpret a declared installed ID. Preserve the exact spelling of any nonblank value.
+pub fn declared_id(value: &str) -> Option<&str> {
+    (!value.trim().is_empty()).then_some(value)
+}
 #[cfg(feature = "stamp")]
 pub mod stamp;
 
@@ -11,12 +16,15 @@ pub mod stamp;
 mod inspection;
 #[cfg(feature = "inspection")]
 pub use inspection::{
-    Child, Directory, Entry, Failure, Limits, Snapshot, Source, inspect, inspect_with_limits,
+    Child, Directory, Entry, Failure, Gap, Limits, Resolution, Selection, Snapshot, Source,
+    inspect, inspect_with_limits,
 };
 #[cfg(feature = "inspection")]
 mod documents;
 #[cfg(feature = "inspection")]
-pub use documents::{Description, Document, Issue, Provenance, Revision};
+pub use documents::{
+    Description, Document, ExportInfo, Issue, ProfileInfo, Provenance, Revision, StateInfo,
+};
 
 #[cfg(feature = "inspection")]
 pub use file_version::Standing;

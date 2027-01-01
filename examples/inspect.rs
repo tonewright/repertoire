@@ -1,12 +1,17 @@
 //! List a library and the reason any description is unavailable.
 
-use repertoire::{Directory, inspect};
+use repertoire::{Directory, Selection};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let path = std::env::args_os()
         .nth(1)
         .ok_or("supply a library directory")?;
-    let snapshot = inspect(&Directory::open(path)?)?;
+    let snapshot = Selection::descriptions()
+        .allow_gaps()
+        .inspect(&Directory::open(path)?)?;
+    for gap in snapshot.gaps() {
+        eprintln!("{}: {:?}", gap.folder().display(), gap.reason());
+    }
     for entry in snapshot.entries() {
         let folder = entry.folder().display();
         match entry.description().value() {
